@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {defaultProfile} from '../lib/engine';
+import {PantryEntry,rescuePlan,pantryStatus} from '../lib/rescue';
+const milk:PantryEntry={id:'one',productId:'milk',servings:2,opened:false,expires:'2026-12-03',openedUseBy:'',storageConfirmed:true};
+const today='2026-12-02';
+test('pantry can cover the goal without a purchase, even with no budget',()=>{const r=rescuePlan(defaultProfile,[milk],1800,15,10,0,today);assert.equal(r.cost,0);assert.equal(r.buy.length,0);assert.equal(r.protein,16);assert.equal(r.owned[0].servings,2);});
+test('expired, unconfirmed storage and opened packs without dates are excluded',()=>{for(const entry of [{...milk,expires:'2026-12-01'},{...milk,storageConfirmed:false},{...milk,opened:true},{...milk,opened:true,openedUseBy:'2026-12-01'}]){assert.equal(rescuePlan(defaultProfile,[entry],0,15,10,60,today).owned.length,0);}});
+test('pantry respects allergies and earliest use-by',()=>{assert.equal(rescuePlan({...defaultProfile,allergies:['Milk']},[milk],0,15,10,60,today).owned.length,0);const early={...milk,id:'early',expires:today};assert.equal(rescuePlan(defaultProfile,[milk,early],0,15,10,60,today).owned[0].entryId,'early');assert.equal(pantryStatus(early,defaultProfile,today),'Use today');});
+test('purchase respects delivery window, remaining cap and per-rescue limit',()=>{assert.equal(rescuePlan(defaultProfile,[],0,15,10,60,today).buy.length,0);for(let limit=0;limit<100;limit++){const r=rescuePlan(defaultProfile,[],1770,25,30,limit,today);assert.ok(r.cost<=30&&r.cost<=limit);}});
+test('used-up pantry is not reused and existing foods are not duplicated',()=>{assert.equal(rescuePlan(defaultProfile,[{...milk,servings:0}],0,15,10,60,today).owned.length,0);const r=rescuePlan(defaultProfile,[{...milk,servings:1}],0,25,30,60,today);assert.ok(!r.buy.some(i=>i.id==='milk'));});

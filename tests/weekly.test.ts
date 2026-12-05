@@ -1,0 +1,6 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {defaultMenu,defaultProfile,eligible,catalog,plan} from '../lib/engine';
+import {weeklyPlan} from '../lib/weekly';
+test('weekly allowance and remaining monthly budget both constrain recommendations',()=>{for(let cap=0;cap<=500;cap+=7){const w=weeklyPlan({...defaultProfile,weeklyCap:cap},defaultMenu,1700);assert.ok(w.total<=cap&&w.total<=100);assert.equal(w.shopping.reduce((s,x)=>s+x.quantity*x.item.price,0),w.total);assert.ok(w.remaining>=0);}});
+test('replacement and skipped meals are excluded, portions affect estimates',()=>{const meals=[{name:'Dal',protein:10,skip:false,portion:.5},{name:'Rice',protein:5,skip:false,status:'other' as const},{name:'Roti',protein:8,skip:true}];assert.equal(plan(defaultProfile,meals,0).base,5);});
+test('equipment requirements and no-cook preference are both enforced',()=>{const item={...catalog[0],ready:false,equipment:['Kettle']};assert.equal(eligible(item,{...defaultProfile,noCook:false,equipment:[]}),false);assert.equal(eligible(item,{...defaultProfile,equipment:['Kettle']}),false);assert.equal(eligible(item,{...defaultProfile,noCook:false,equipment:['Kettle']}),true);});

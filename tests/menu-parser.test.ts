@@ -1,0 +1,9 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {fullDays,parseMenuText,parseMenuWords,OCRWord} from '../lib/menu-parser';
+test('labeled menus preserve dishes and do not fill missing meals',()=>{const r=parseMenuText('Monday\nBreakfast: Poha, milk\nLunch: Dal and rice\nDinner: Rajma\nTuesday\nBreakfast: Idli');assert.equal(r.found,4);assert.equal(r.cells[0][0],'Poha, milk');assert.equal(r.cells[1][1],'');});
+test('delimited tables respect reordered headers and ignore snacks',()=>{const r=parseMenuText('Day | Dinner | Snacks | Breakfast | Lunch\nMon | Rajma | Tea | Poha | Dal');assert.deepEqual(r.cells[0],['Poha','Dal','Rajma']);});
+test('snack text does not bleed into lunch',()=>{const r=parseMenuText('Monday\nLunch: Dal\nSnacks: Tea\nBiscuits\nDinner: Rice');assert.equal(r.cells[0][1],'Dal');assert.equal(r.cells[0][2],'Rice');});
+test('unstructured text cannot fabricate a menu',()=>{assert.equal(parseMenuText('Poha dal rice curd').found,0);});
+function word(text:string,x:number,y:number):OCRWord{return {text,confidence:95,bbox:{x0:x,y0:y,x1:x+50,y1:y+20}};}
+test('image table maps multi-line cells by coordinates',()=>{const words=[word('Breakfast',200,10),word('Lunch',500,10),word('Dinner',800,10)];fullDays.forEach((d,i)=>{words.push(word(d,10,100+i*100),word('Poha',200,100+i*100),word('Milk',200,125+i*100),word('Dal',500,100+i*100),word('Rajma',800,100+i*100));});const r=parseMenuWords(words,'');assert.equal(r.found,21);assert.deepEqual(r.cells[4],['Poha, Milk','Dal','Rajma']);});
+test('transposed tables map days in columns',()=>{const words=fullDays.map((d,i)=>word(d,150+i*150,10));['Breakfast','Lunch','Dinner'].forEach((m,j)=>{words.push(word(m,10,100+j*100));fullDays.forEach((_,i)=>words.push(word(['Poha','Dal','Rice'][j],150+i*150,100+j*100)));});const r=parseMenuWords(words,'');assert.equal(r.found,21);assert.deepEqual(r.cells[6],['Poha','Dal','Rice']);});
