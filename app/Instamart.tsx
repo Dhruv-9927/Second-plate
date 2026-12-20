@@ -16,7 +16,7 @@ export default function Instamart(){
  if(data.items){setItems(data.items);if(!data.items.length)setMessage('No available packs found for this address.');}
  }catch(e){setMessage(e instanceof Error?e.message:'Unable to connect.');}finally{setBusy(false);}
  }
- useEffect(()=>{fetch('/api/swiggy').then(r=>r.json()).then(d=>{setConnected(d.connected);if(!d.configured)setMessage('Sign-in is unavailable.');else if(location.search.includes('swiggy=failed'))setMessage('Sign-in was interrupted. Try again.');}).catch(()=>setMessage('Connection unavailable.')).finally(()=>setBusy(false));},[]);
+ useEffect(()=>{fetch('/api/swiggy').then(r=>r.json()).then(d=>{setConnected(d.connected);if(!d.configured)setMessage('Sign-in is unavailable.');else if(location.search.includes('swiggy=registration-failed'))setMessage('Could not register with Swiggy. Check your internet connection and retry.');else if(location.search.includes('swiggy=failed'))setMessage('Sign-in was interrupted. Try again.');}).catch(()=>setMessage('Connection unavailable.')).finally(()=>setBusy(false));},[]);
  return <details className="optional-nutrition market" open={connected||!!message}><summary>Check Instamart prices <span>Live search</span></summary>
  <div className="market-body"><p>Compare available packs at your Swiggy address. Checkout and delivery in Second Plate are simulated.</p>
  {busy?<p role="status">Connecting…</p>:!connected?<a className="primary" href="/api/swiggy?login=1">Connect Swiggy</a>:<>

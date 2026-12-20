@@ -56,7 +56,7 @@ The OCR engine is Tesseract.js, not a newly trained model. Custom layout parsing
 
 ## Swiggy Instamart
 
-Set APP_ORIGIN and SWIGGY_CLIENT_ID in .env.local. Register the exact origin plus /api/swiggy as the callback for a public PKCE client. Today → Check Instamart prices connects your account and uses get_addresses and search_products. Checkout is simulated. Sessions expire within one hour and are held in a single server process. Use shared session storage before scaling across instances.
+For local use, click Connect Swiggy. With no environment settings, the server registers its local callback automatically on first sign-in. Each person signs in with their own mobile number. Restarting the server clears sessions. For a hosted deployment set APP_ORIGIN and SWIGGY_CLIENT_ID in .env.local. Register the exact origin plus /api/swiggy as the callback for a public PKCE client. Today → Check Instamart prices connects your account and uses get_addresses and search_products. Checkout is simulated. Sessions expire within one hour and are held in a single server process. Use shared session storage before scaling across instances.
 
 OAuth and read-only Instamart address lookup and search are implemented. Live address retrieval and price results still need verification with a signed-in account. The demo basket uses a separate illustrative catalog. Real checkout, payment polling and delivery tracking are unavailable.
 

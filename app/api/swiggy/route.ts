@@ -4,34 +4,63 @@ import {randomBytes,createHash} from 'node:crypto';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
-const origin=process.env.APP_ORIGIN||'http://127.0.0.1:3000';
-const redirect_uri=origin+'/api/swiggy';
-const client_id=process.env.SWIGGY_CLIENT_ID||'';
+const configuredId=process.env.SWIGGY_CLIENT_ID?.trim();
+function appOrigin(req:NextRequest){
+ const host=req.headers.get('host')||'';
+ if(!process.env.APP_ORIGIN&&!configuredId&&/^(localhost|127\.0\.0\.1):[0-9]{1,5}$/.test(host))return 'http://'+host;
+ return process.env.APP_ORIGIN||'http://127.0.0.1:3000';
+}
+const registrations=new Map<string,Promise<string>>();
+function localClient(uri:string){
+ const previous=registrations.get(uri);
+ if(previous)return previous;
+ const pending=fetch('https://mcp.swiggy.com/auth/register',{
+  method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(12000),
+  body:JSON.stringify({client_name:'Second Plate',redirect_uris:[uri],grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:'none'})
+ }).then(async response=>{
+  if(!response.ok)throw Error();
+  const data=await response.json();
+  if(typeof data.client_id!=='string'||!data.client_id)throw Error();
+  return data.client_id as string;
+ }).catch(error=>{registrations.delete(uri);throw error});
+ registrations.set(uri,pending);
+ return pending;
+}
 const random=()=>randomBytes(32).toString('base64url');
-type Session={expires:number;token?:string;state?:string;verifier?:string};
+type Session={clientId?:string;expires:number;token?:string;state?:string;verifier?:string};
 const sessions=new Map<string,Session>();
 const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 function save(response:NextResponse,session:Session){
  const id=random();
  sessions.set(id,session);
- response.cookies.set('sp_session',id,{httpOnly:true,sameSite:'lax',secure:origin.startsWith('https:'),path:'/api/swiggy',maxAge:Math.floor((session.expires-Date.now())/1000)});
+ response.cookies.set('sp_session',id,{httpOnly:true,sameSite:'lax',secure:process.env.APP_ORIGIN?.startsWith('https:')??false,path:'/api/swiggy',maxAge:Math.floor((session.expires-Date.now())/1000)});
  return response;
 }
 export async function GET(req:NextRequest){
+ const origin=appOrigin(req);
+ const redirect_uri=origin+'/api/swiggy';
+ const local=/^http:\/\/(localhost|127\.0\.0\.1):[0-9]{1,5}$/.test(origin);
  for(const [key,s] of sessions)if(s.expires<=Date.now())sessions.delete(key);
  const id=req.cookies.get('sp_session')?.value||'';
  const session=sessions.get(id);
  const params=req.nextUrl.searchParams;
  if(params.has('login')){
- if(!client_id)return json({message:'Swiggy sign-in is not configured.'},503);
+ if(req.headers.get('host')!==new URL(origin).host)return NextResponse.redirect(redirect_uri+'?login=1');
+ let client_id=configuredId;
+ if(!client_id&&local){
+  try{client_id=await localClient(redirect_uri);}
+  catch{return NextResponse.redirect(origin+'/?swiggy=registration-failed');}
+ }
+ if(!client_id)return NextResponse.redirect(origin+'/?swiggy=failed');
  const verifier=random(),state=random();
  const url=new URL('https://mcp.swiggy.com/auth/authorize');
  url.search=new URLSearchParams({client_id,redirect_uri,state,response_type:'code',scope:'mcp:tools',code_challenge_method:'S256',code_challenge:createHash('sha256').update(verifier).digest('base64url')}).toString();
- return save(NextResponse.redirect(url),{state,verifier,expires:Date.now()+600000});
+ return save(NextResponse.redirect(url),{state,verifier,clientId:client_id,expires:Date.now()+600000});
  }
  if(params.has('code')||params.has('error')){
  const failed=()=>NextResponse.redirect(origin+'/?swiggy=failed');
- if(!session?.verifier||session.state!==params.get('state')||!params.get('code'))return failed();
+ const client_id=session?.clientId;
+ if(!client_id||!session?.verifier||session.state!==params.get('state')||!params.get('code'))return failed();
  sessions.delete(id);
  try{
  const response=await fetch('https://mcp.swiggy.com/auth/token',{method:'POST',body:new URLSearchParams({client_id,redirect_uri,grant_type:'authorization_code',code:params.get('code')!,code_verifier:session.verifier}),signal:AbortSignal.timeout(15000)});
@@ -40,10 +69,10 @@ export async function GET(req:NextRequest){
  return save(NextResponse.redirect(origin+'/?swiggy=connected'),{token:data.access_token,expires:Date.now()+Math.min(Number(data.expires_in)||3600,3600)*1000});
  }catch{return failed();}
  }
- return json({connected:!!session?.token,configured:!!client_id});
+ return json({connected:!!session?.token,configured:!!configuredId||local});
 }
 export async function POST(req:NextRequest){
- if(req.headers.get('origin')!==origin)return json({},403);
+ if(req.headers.get('origin')!==appOrigin(req))return json({},403);
  const id=req.cookies.get('sp_session')?.value||'';
  const session=sessions.get(id);
  if(!session?.token||session.expires<=Date.now())return json({message:'Sign in to Swiggy again.'},401);
