@@ -28,7 +28,7 @@ export async function readDailyGrid(image:Raster,read:(r:Rect)=>Promise<string>,
 if(cols.length===3){
 const headerEnd=rows.find(y=>y>image.height*.12)??rows[0];
 const header=await read({left:0,top:0,width:image.width,height:headerEnd});
-if(!/menu|lunch|dinner|breakfast/i.test(header))return null;
+
 const simple:DailyMenu={...dailyHeader(header),dishes:[]};
 for(let i=0;i<rows.length-1;i++){
 const top=rows[i]+2,height=rows[i+1]-top-1;if(top<headerEnd||height<6)continue;
@@ -39,10 +39,10 @@ if(!/^(veg|non.?veg|dal|rice|bread|salad|beverages?|accompaniments?|dessert|brea
 const name=tidy(await read({left:cols[1]+2,top,width:cols[2]-cols[1]-4,height}));
 if(name)simple.dishes.push({name,portion:'',calories:'',allergens:'',section:'Regular'});
 }
-return simple.dishes.length?simple:null;
+return simple.dishes.length && (simple.meal>=0||simple.dishes.length>=3)?simple:null;
 }
 if(cols.length!==7)return null;
-const headerText=await read({left:0,top:0,width:image.width,height:rows.find(y=>y>image.height*.04)??rows[0]});if(!/menu|lunch|dinner|breakfast/i.test(headerText))return null;
+const headerText=await read({left:0,top:0,width:image.width,height:rows.find(y=>y>image.height*.04)??rows[0]});
 const result:DailyMenu={...dailyHeader(headerText),dishes:[]};
  // JPEG artefacts often obscure the tiny date on the coloured title strip.
  const plausible=(date:string)=>!!date&&Math.abs(Number(date.slice(0,4))-new Date().getFullYear())<=1;
@@ -68,4 +68,4 @@ const y=Math.floor(top+height/2),ix=(y*image.width+cols[2])*4;
 if(![-4,0,4].some(offset=>image.data[ix+offset]<195&&image.data[ix+offset+1]<195&&image.data[ix+offset+2]<195)){const band=tidy(await read({left:cols[0]+2,top,width:cols.at(-1)!-cols[0]-4,height}));if(/jain/i.test(band))section='Jain (no onion, no garlic)';continue;}
 const portion=tidy(await read(crop(3,4))),calories=tidy(await read(crop(4,5))),allergens=tidy(await read(crop(5,6)));
 result.dishes.push({name,portion,calories,allergens,section});}
-return result.dishes.length?result:null;}
+return result.dishes.length && (result.meal>=0||result.dishes.length>=3)?result:null;}
