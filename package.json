@@ -3,12 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --hostname 127.0.0.1",
-    "build": "next build",
-    "start": "next start --hostname 127.0.0.1",
+    "dev": "node scripts/prepare-ocr.mjs && next dev --hostname 127.0.0.1",
+    "build": "node scripts/prepare-ocr.mjs && next build",
+    "start": "node scripts/prepare-ocr.mjs && next start --hostname 127.0.0.1",
     "test": "tsx --test tests/*.test.ts",
-    "postinstall": "node scripts/prepare-ocr.mjs",
-    "prebuild": "node scripts/prepare-ocr.mjs"
+    "postinstall": "node scripts/prepare-ocr.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.25.0",

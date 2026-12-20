@@ -87,3 +87,8 @@ Tested on the supplied 528×587 MUJ lunch screenshot: 17 dish names (12 regular,
 For a local regression on that specific screenshot: `npx tsx scripts/check-daily-ocr.ts <image-path>` (uses the sharp package bundled with Next.js). Browser OCR uses Canvas instead of sharp. Unit tests: `npm test`.
 
 Two-column MUJ category/dish menus are also supported. Verified the supplied 9 December 2026 lunch image: all 13 names, date and serving time; footer guidelines excluded. Run the screenshot regression with: npx tsx scripts/check-daily-ocr.ts <image-path> simple. Fields absent from the image remain blank.
+
+### Forwarded menu images
+Use the downloaded WhatsApp photo or crop the screenshot to the table with its header. The scanner retries faded rules and small text. Review names, dates, counter and allergens before saving. The detailed menu may require manual date entry when OCR produces an implausible year. JPEG tests use recompressed samples, not a guarantee for all phones.
+
+After installing dependencies, npm run dev, npm run build and npm start each prepare the OCR files automatically, even when npm install hooks were skipped. No separate model download or API key is needed.
