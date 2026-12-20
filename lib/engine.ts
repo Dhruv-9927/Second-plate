@@ -10,7 +10,7 @@ export const catalog:Item[]=[
 {id:'peanut',name:'Roasted peanuts',unit:'40 g · snack pack',price:25,protein:10,diet:'Vegan',allergens:['Peanut'],ready:true,channel:'Instamart'}];
 export const defaultProfile:Profile={diet:'Vegetarian',allergies:[],cap:1800,target:60,address:'MUJ · Hostel B1, main gate',noCook:true};
 export const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-export type Meal={name:string;protein:number;skip:boolean;status?:'planned'|'ate'|'skipped'|'other';portion?:number;reason?:string;replacement?:string;rating?:string};
+export type Meal={sourceDate?:string;sourceSection?:string;timing?:string;sourceDishes?:import('./daily-menu').DailyDish[];name:string;protein:number;skip:boolean;status?:'planned'|'ate'|'skipped'|'other';portion?:number;reason?:string;replacement?:string;rating?:string};
 export const defaultMenu:Meal[][]=days.map((_,i)=>[{name:['Poha, tea','Idli, sambar','Aloo paratha, curd','Upma, tea','Poha, milk','Dosa, sambar','Puri, aloo'][i],protein:[7,10,12,6,10,10,7][i],skip:false},{name:'Dal, rice, roti & sabzi',protein:19,skip:false},{name:['Rajma, rice & roti','Dal, roti & sabzi','Aloo gobi, dal & roti','Chole, rice & salad','Paneer, roti & rice','Dal, rice & sabzi','Rajma, rice & roti'][i],protein:[21,18,17,20,24,18,21][i],skip:false}]);
 export function eligible(item:Item,p:Profile){return (!item.equipment?.length||item.equipment.every(e=>(p.equipment??[]).includes(e)))&&!(p.noCook&&!item.ready)&&!item.allergens.some(a=>p.allergies.includes(a))&&(p.diet==='Eggetarian'||p.diet===item.diet||item.diet==='Vegan');}
 export function sufficiency(protein:number,target:number){return Math.min(100,Math.max(0,Math.round(protein/Math.max(1,target)*100)));}
